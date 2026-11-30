@@ -1,0 +1,5 @@
+# Local Packer variables may hold tokens or private paths.
+*.pkrvars.hcl
+packer_cache/
+packer-manifest.json
+.DS_Store

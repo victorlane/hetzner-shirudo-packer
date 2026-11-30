@@ -1,0 +1,15 @@
+[Unit]
+Description=Persist the shirudo software TPM state
+ConditionPathExists=/run/shirudo-swtpm/tpm2-00.permall
+RequiresMountsFor=/var/lib/shirudo-swtpm
+After=local-fs.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/shirudo-swtpm/persist-state
+ExecStop=/usr/libexec/shirudo-swtpm/persist-state
+
+[Install]
+WantedBy=multi-user.target

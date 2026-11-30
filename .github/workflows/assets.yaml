@@ -1,0 +1,112 @@
+---
+name: Build shirudo assets
+
+# Builds the authenticated runtime and initial config images for shirudo
+# targets from the shirudo commit in SHIRUDO_REF, trusting your public
+# certificates in certs/ (created by `make keys`):
+#   bpf.der     enrolled in the kernel .bpf keyring; signs upatches
+#   config.der  verifies config images the operator signs later
+# The initial config image is signed with a throwaway key generated in this
+# job, as upstream does; no private key reaches CI.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - SHIRUDO_REF
+      - certs/**
+      - .github/workflows/assets.yaml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: assets-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  assets:
+    # Nothing to build until `make keys` has committed your certificates.
+    if: hashFiles('certs/bpf.der') != '' && hashFiles('certs/config.der') != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out the pinned shirudo commit
+        run: |
+          set -euo pipefail
+          ref="$(cat SHIRUDO_REF)"
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          git init -q "$RUNNER_TEMP/shirudo"
+          git -C "$RUNNER_TEMP/shirudo" fetch -q --depth 1 \
+            https://github.com/shirudo-dev/shirudo.git "$ref"
+          git -C "$RUNNER_TEMP/shirudo" checkout -q FETCH_HEAD
+          printf 'SHIRUDO_REF=%s\n' "$ref" >> "$GITHUB_ENV"
+
+      - name: Extract the published shirudo packages
+        run: |
+          set -euo pipefail
+          pkgs="$RUNNER_TEMP/shirudo-packages"
+          mkdir -p "$pkgs"
+          cid="$(docker create --platform linux/amd64 \
+            "ghcr.io/shirudo-dev/shirudo-deb:${SHIRUDO_REF}" /nonexistent)"
+          docker cp "$cid:/." "$pkgs/"
+          docker rm "$cid"
+          ls "$pkgs"/shirudo-target_*_amd64.deb "$pkgs"/shirudo-operator_*_amd64.deb
+
+      - name: Install image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            binutils ca-certificates clang coreutils cryptsetup-bin dpkg-dev \
+            e2fsprogs file libcap2-bin libcurl4 libssl3t64 libtss2-tctildr0 \
+            openssl python3 xz-utils
+          sudo sh "$RUNNER_TEMP/shirudo/.github/scripts/install-clang.sh"
+
+      - name: Trust the operator certificates
+        run: |
+          set -euo pipefail
+          for role in bpf config; do
+            openssl x509 -inform DER -in "certs/${role}.der" -noout -text \
+              | grep -q 'ML-DSA-87'
+          done
+          install -m 0644 certs/bpf.der \
+            "$RUNNER_TEMP/shirudo/infra/certs/shirudo.der"
+          printf 'SHIRUDO_ADDITIONAL_CONFIG_CERT_B64=%s\n' \
+            "$(base64 -w0 certs/config.der)" >> "$GITHUB_ENV"
+
+      - name: Build image assets
+        working-directory: ${{ runner.temp }}/shirudo
+        env:
+          SHIRUDO_DIR: ${{ runner.temp }}/shirudo
+          SHIRUDO_PACKAGE_DIR: ${{ runner.temp }}/shirudo-packages
+          OUTPUT_DIR: ${{ runner.temp }}/shirudo-image-assets
+        run: .github/scripts/build-image-assets.sh
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          assets="$RUNNER_TEMP/release"
+          mkdir -p "$assets"
+          cp "$RUNNER_TEMP/shirudo-image-assets/shirudo-image-assets.tar.gz" "$assets/"
+          cp "$RUNNER_TEMP"/shirudo-packages/shirudo-target_*_amd64.deb \
+            "$assets/shirudo-target_amd64.deb"
+          cp certs/bpf.der "$assets/bpf-cert.der"
+          (cd "$assets" && sha256sum -- * > SHA256SUMS)
+          tag="shirudo-assets-${SHIRUDO_REF:0:12}-${GITHUB_RUN_ID}"
+          gh release create "$tag" "$assets"/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "shirudo assets ${SHIRUDO_REF:0:12}" \
+            --notes "Runtime and initial config images for shirudo ${SHIRUDO_REF}, trusting certs/bpf.der and certs/config.der at $(git rev-parse --short HEAD)."
+          printf 'Published %s\n' "$tag" >> "$GITHUB_STEP_SUMMARY"

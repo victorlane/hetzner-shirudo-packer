@@ -1,0 +1,10 @@
+[Unit]
+Description=Persist the shirudo software TPM state periodically
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=shirudo-swtpm-persist-periodic.service
+
+[Install]
+WantedBy=timers.target

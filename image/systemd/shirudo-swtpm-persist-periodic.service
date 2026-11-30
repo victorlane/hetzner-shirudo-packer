@@ -1,0 +1,8 @@
+[Unit]
+Description=Persist the shirudo software TPM state (periodic)
+ConditionPathExists=/run/shirudo-swtpm/tpm2-00.permall
+RequiresMountsFor=/var/lib/shirudo-swtpm
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/shirudo-swtpm/persist-state

@@ -1,0 +1,26 @@
+[Unit]
+Description=Software TPM for shirudo behind the vTPM proxy
+DefaultDependencies=no
+ConditionPathExists=/etc/initrd-release
+# Ordered after, but never Requires=, the /sysroot mount: a requirement on
+# it stops this unit when /sysroot goes away at the switch root.
+After=initrd-root-fs.target sysroot.mount
+# Not ordered against tpm2.target: that target runs before cryptsetup and
+# the root mount, which this unit needs, and would form an ordering cycle.
+Before=shirudo-initrd.service initrd.target initrd-switch-root.target
+# Keep running across initrd-switch-root.target; the '@' in argv[0] keeps
+# systemd from killing the process when it switches to the root file system.
+# The same unit file is installed, not enabled, on the root file system so
+# that systemd still knows the running unit after the switch.
+IgnoreOnIsolate=yes
+
+[Service]
+Type=simple
+ExecStartPre=/usr/libexec/shirudo-swtpm/load-state
+ExecStart=@/usr/bin/swtpm @swtpm chardev --vtpm-proxy --tpm2 \
+    --tpmstate dir=/run/shirudo-swtpm,mode=0600 \
+    --flags not-need-init,startup-clear
+ExecStartPost=/usr/bin/timeout 30 /bin/sh -c 'until [ -c /dev/tpmrm0 ]; do sleep 0.2; done'
+
+[Install]
+WantedBy=initrd.target

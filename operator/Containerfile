@@ -1,0 +1,14 @@
+# shirudo operator tools (genkey, build, bpm, image, attest verify) for
+# operator hosts that are not Debian unstable, macOS included. Built and run
+# by scripts/operator.sh. The operator package is amd64 only.
+ARG SHIRUDO_REF=main
+FROM ghcr.io/shirudo-dev/shirudo-deb:${SHIRUDO_REF} AS debs
+
+FROM docker.io/library/debian:unstable-slim
+COPY --from=debs /shirudo-operator_*_amd64.deb /tmp/
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends /tmp/shirudo-operator_*_amd64.deb \
+    && rm -rf /var/lib/apt/lists/* /tmp/*.deb \
+    && shirudo version
+WORKDIR /work
+ENTRYPOINT ["shirudo"]

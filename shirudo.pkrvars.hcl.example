@@ -1,0 +1,12 @@
+# Copy to shirudo.pkrvars.hcl; `make build` picks up every *.pkrvars.hcl.
+
+# Your fork, once the assets workflow has published a release there.
+# assets_repository  = "<you>/hetzner-shirudo-packer"
+# assets_release_tag = "shirudo-assets-<ref>-<run>"
+
+# location    = "nbg1"
+# server_type = "cx33"
+
+# Networks that block outbound SSH to Hetzner can jump through a host that can.
+# ssh_bastion_host             = "jump.example.com"
+# ssh_bastion_private_key_file = "/Users/you/.ssh/id_ed25519"
