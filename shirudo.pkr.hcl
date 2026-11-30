@@ -47,7 +47,7 @@ variable "kernel_repository" {
 
 variable "kernel_release_tag" {
   type    = string
-  default = "shirudo-kernel-7.4-shirudo-hetzner-20261130-x86-64-46510863313"
+  default = "shirudo-kernel-7.4.0-shirudo-hetzner-20261130-x86-64-46520147651"
 }
 
 variable "assets_repository" {
