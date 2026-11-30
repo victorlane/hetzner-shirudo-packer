@@ -47,7 +47,7 @@ variable "kernel_repository" {
 
 variable "kernel_release_tag" {
   type    = string
-  default = "shirudo-kernel-7.4-shirudo-hetzner-20261130-x86-64-46427716559"
+  default = "shirudo-kernel-7.4-shirudo-hetzner-20261130-x86-64-46510863313"
 }
 
 variable "assets_repository" {
@@ -58,7 +58,7 @@ variable "assets_repository" {
 
 variable "assets_release_tag" {
   type        = string
-  default     = "shirudo-assets-2e03a2726e76-46426360768"
+  default     = "shirudo-assets-2e03a2726e76-46510863427"
   description = "Release from the assets workflow. The default is the demo release, which trusts the maintainer's certificate, not yours."
 }
 
